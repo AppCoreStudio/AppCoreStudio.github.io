@@ -135,6 +135,12 @@ async function loadFiles(){
       try{
         const result=await edge("create-share",{key,kind,duration});
         const link=result.installUrl||result.shareUrl;
+        if(kind==="install" && /iPhone|iPad|iPod/i.test(navigator.userAgent)){
+          button.textContent="Открываем установку…";
+          location.href=link;
+          setTimeout(()=>{button.textContent=old;button.disabled=false;},2500);
+          return;
+        }
         try{await navigator.clipboard.writeText(link);button.textContent="Скопировано";setTimeout(()=>{button.textContent=old;button.disabled=false;},1800);}
         catch{prompt(kind==="install"?"Ссылка для установки на iPhone:":"Ссылка для скачивания IPA:",link);button.textContent=old;button.disabled=false;}
       }catch(e){alert(e.message);button.textContent=old;button.disabled=false;}
