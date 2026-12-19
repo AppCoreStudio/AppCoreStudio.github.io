@@ -22,7 +22,7 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(113,82,255,.19),transpare
 .wrap{width:min(1040px,calc(100% - 32px));padding-top:38px}
 header{margin-bottom:26px}
 .brandmark{display:flex;align-items:center;gap:12px}
-.brandicon{width:46px;height:46px;object-fit:contain;border-radius:13px;filter:drop-shadow(0 8px 16px rgba(111,79,238,.22))}.loginbrand{width:190px;height:auto;max-height:58px;object-fit:contain;object-position:left center;margin-bottom:12px}.appicon{width:48px;height:48px;flex:0 0 48px;object-fit:contain;border-radius:13px;background:#fff;padding:3px;box-shadow:0 5px 16px rgba(0,0,0,.2)}.meta{display:flex;align-items:center;gap:13px}.metatext{min-width:0;flex:1}
+.brandicon{width:46px;height:46px;object-fit:contain;border-radius:13px;filter:drop-shadow(0 8px 16px rgba(111,79,238,.22))}.loginbrand{width:190px;height:auto;max-height:58px;object-fit:contain;object-position:left center;margin-bottom:12px}.appicon{width:48px;height:48px;flex:0 0 48px;object-fit:cover;object-position:center;border-radius:13px;background:transparent;padding:0;display:block;box-shadow:0 5px 16px rgba(0,0,0,.2)}.meta{display:flex;align-items:center;gap:13px}.metatext{min-width:0;flex:1}
 h1{font-size:28px;letter-spacing:-.7px}
 .card{background:linear-gradient(155deg,rgba(20,27,42,.97),rgba(13,18,29,.98));border:1px solid rgba(165,177,211,.13);border-radius:24px;box-shadow:0 22px 65px rgba(0,0,0,.24)}
 section.card{padding:25px;margin-bottom:18px}
@@ -40,7 +40,7 @@ h2{font-size:16px;letter-spacing:.1px}
 .list{margin-top:0}
 .listhead{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}
 .listhead h2{margin:0}
-.searchbox{max-width:290px;height:42px}
+.searchbox{max-width:290px;height:42px}.sortbox{max-width:190px;height:42px}
 .item{padding:19px 0;gap:18px}
 .filename{font-size:15px;letter-spacing:.1px}
 .sub{line-height:1.55}
@@ -92,7 +92,7 @@ h2{font-size:16px;letter-spacing:.1px}
     <div id="notice" class="status" style="margin-top:10px"></div>
   </section>
   <section class="card list">
-    <div class="listhead"><h2>Ваши приложения</h2><input id="fileSearch" class="input searchbox" type="search" placeholder="Поиск приложения…"></div>
+    <div class="listhead"><h2>Ваши приложения</h2><div class="actions"><select id="sortFiles" class="input sortbox" aria-label="Сортировка"><option value="date-desc">Сначала новые</option><option value="date-asc">Сначала старые</option><option value="size-desc">Сначала большие</option><option value="size-asc">Сначала маленькие</option></select><input id="fileSearch" class="input searchbox" type="search" placeholder="Поиск приложения…"></div></div>
     <div id="files"><div class="empty">Загрузка списка…</div></div>
   </section>
 </div>
@@ -197,7 +197,7 @@ async function loadFiles(){
   try{
     const {objects}=await edge("list");
     if(!objects.length){$("files").innerHTML='<div class="empty">Пока нет загруженных IPA-файлов.</div>';return;}
-    $("files").innerHTML=objects.sort((a,b)=>(b.processedAt||b.lastModified||"").localeCompare(a.processedAt||a.lastModified||"")).map(o=>'<div class="item"><div class="meta">'+(logoForApp(o)?'<img class="appicon" src="'+logoForApp(o)+'" alt="" loading="lazy">':'')+'<div class="metatext"><div class="filename">'+safeText(o.appName||o.filename)+'</div><div class="sub">'+safeText(o.filename||"")+' · '+formatSize(o.size)+(o.version?' · версия '+safeText(o.version):'')+'</div>'+(!o.processed?'<div class="sub">Нужно обработать IPA.</div>':'')+'</div></div><div class="itemactions">'+(o.processed?'<select class="input duration" data-duration="'+encodeURIComponent(o.key)+'"><option value="3600">1 час</option><option value="21600">6 часов</option><option value="86400">24 часа</option><option value="604800">7 дней</option><option value="permanent">Навсегда</option></select><button class="btn primary" data-share-install="'+encodeURIComponent(o.key)+'">Ссылка iPhone</button><button class="btn" data-share-download="'+encodeURIComponent(o.key)+'">Ссылка IPA</button>':'<button class="btn primary" data-process="'+encodeURIComponent(o.key)+'">Создать ссылку установки</button>')+'<button class="btn red" data-delete="'+encodeURIComponent(o.key)+'">Удалить</button></div></div>').join("");
+    $("files").innerHTML=objects.sort((a,b)=>{const mode=$("sortFiles")?.value||"date-desc";if(mode==="size-desc")return (Number(b.size)||0)-(Number(a.size)||0);if(mode==="size-asc")return (Number(a.size)||0)-(Number(b.size)||0);const da=Date.parse(a.processedAt||a.lastModified||0)||0;const db=Date.parse(b.processedAt||b.lastModified||0)||0;return mode==="date-asc"?da-db:db-da;}).map(o=>'<div class="item"><div class="meta">'+(logoForApp(o)?'<img class="appicon" src="'+logoForApp(o)+'" alt="" loading="lazy">':'')+'<div class="metatext"><div class="filename">'+safeText(o.appName||o.filename)+'</div><div class="sub">'+safeText(o.filename||"")+' · '+formatSize(o.size)+(o.version?' · версия '+safeText(o.version):'')+'</div>'+(!o.processed?'<div class="sub">Нужно обработать IPA.</div>':'')+'</div></div><div class="itemactions">'+(o.processed?'<select class="input duration" data-duration="'+encodeURIComponent(o.key)+'"><option value="3600">1 час</option><option value="21600">6 часов</option><option value="86400">24 часа</option><option value="604800">7 дней</option><option value="permanent">Навсегда</option></select><button class="btn primary" data-share-install="'+encodeURIComponent(o.key)+'">Ссылка iPhone</button><button class="btn" data-share-download="'+encodeURIComponent(o.key)+'">Ссылка IPA</button>':'<button class="btn primary" data-process="'+encodeURIComponent(o.key)+'">Создать ссылку установки</button>')+'<button class="btn red" data-delete="'+encodeURIComponent(o.key)+'">Удалить</button></div></div>').join("");
     async function makeShare(button,kind){
       const encoded=button.dataset.shareInstall||button.dataset.shareDownload;
       const key=decodeURIComponent(encoded);
@@ -227,6 +227,7 @@ async function loadFiles(){
   }catch(e){$("files").innerHTML='<div class="empty">'+safeText(e.message)+'</div>';}
 }
 $("refreshBtn").onclick=loadFiles;
+$("sortFiles").addEventListener("change",loadFiles);
 $("fileSearch").addEventListener("input",()=>{
   const q=$("fileSearch").value.trim().toLocaleLowerCase("ru");
   $("files").querySelectorAll(".item").forEach(row=>{
