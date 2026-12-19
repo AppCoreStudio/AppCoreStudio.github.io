@@ -15,6 +15,53 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
 .drop{border:1.5px dashed rgba(139,108,255,.55);background:rgba(128,98,255,.06);border-radius:18px;padding:34px 18px;text-align:center;cursor:pointer;transition:.2s}.drop.over{background:rgba(128,98,255,.15);border-color:#a28fff}.drop strong{display:block;font-size:17px;margin-bottom:7px}.drop small{color:var(--muted)}.fileline{margin:16px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.progress{height:9px;border-radius:20px;background:#252c39;overflow:hidden;margin:12px 0}.bar{height:100%;width:0;background:linear-gradient(90deg,#8062ff,#36d986);transition:width .15s}.status{font-size:13px;color:var(--muted);min-height:20px}
 .list{margin-top:20px}.item{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:15px 0;border-top:1px solid var(--line)}.meta{min-width:0;flex:1}.filename{font-weight:800;overflow-wrap:anywhere}.sub{color:var(--muted);font-size:12px;margin-top:5px}.itemactions{display:flex;gap:7px;flex-wrap:wrap}.empty{color:var(--muted);padding:24px 0;text-align:center}
 @media(max-width:600px){.card{padding:17px}.item{align-items:flex-start;flex-direction:column}.itemactions{width:100%}.itemactions .btn{flex:1}.wrap{padding-top:18px}}
+
+/* AppCore dashboard refresh */
+:root{--bg:#070910;--card:#101522;--line:rgba(160,174,205,.13);--purple:#8b70ff;--green:#43dfa0}
+body{background:radial-gradient(ellipse at 12% 0%,rgba(113,82,255,.19),transparent 34%),radial-gradient(ellipse at 95% 22%,rgba(48,190,151,.08),transparent 30%),#070910}
+.wrap{width:min(1040px,calc(100% - 32px));padding-top:38px}
+header{margin-bottom:26px}
+.brandmark{display:flex;align-items:center;gap:12px}
+.brandicon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#987eff,#6549df);box-shadow:0 8px 26px rgba(111,79,238,.32);font-size:20px;font-weight:950}
+h1{font-size:28px;letter-spacing:-.7px}
+.card{background:linear-gradient(155deg,rgba(20,27,42,.97),rgba(13,18,29,.98));border:1px solid rgba(165,177,211,.13);border-radius:24px;box-shadow:0 22px 65px rgba(0,0,0,.24)}
+section.card{padding:25px;margin-bottom:18px}
+h2{font-size:16px;letter-spacing:.1px}
+.muted{color:#929db2}
+.btn{transition:transform .16s ease,border-color .16s ease,filter .16s ease;background:#1a2232}
+.btn:hover{transform:translateY(-1px);border-color:rgba(164,145,255,.55);filter:brightness(1.09)}
+.btn.primary{background:linear-gradient(135deg,#9275ff,#694be8);box-shadow:0 7px 20px rgba(112,81,237,.18)}
+.btn.red{background:rgba(255,102,114,.08)}
+.drop{padding:42px 18px;border-radius:20px;background:linear-gradient(135deg,rgba(128,98,255,.09),rgba(54,217,134,.035));border-color:rgba(151,126,255,.4)}
+.drop strong{font-size:18px}
+.drop small{font-size:13px}
+.input{background:#0b101a;border-color:rgba(160,174,205,.16)}
+.input:focus{border-color:#8b70ff;box-shadow:0 0 0 3px rgba(139,112,255,.12)}
+.list{margin-top:0}
+.listhead{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}
+.listhead h2{margin:0}
+.searchbox{max-width:290px;height:42px}
+.item{padding:19px 0;gap:18px}
+.filename{font-size:15px;letter-spacing:.1px}
+.sub{line-height:1.55}
+.itemactions{align-items:center}
+.itemactions .duration{width:130px;height:40px;padding:0 9px;font-size:12px}
+.itemactions .btn{padding:10px 12px;font-size:12px}
+.empty{padding:34px 12px}
+.login{border-radius:26px;padding:30px}
+.login .brand{font-size:25px;letter-spacing:-.5px}
+@media(max-width:700px){
+ .wrap{padding-top:20px}
+ header{align-items:flex-start}
+ h1{font-size:24px}
+ section.card{padding:19px}
+ .listhead{align-items:stretch;flex-direction:column}
+ .searchbox{max-width:none;width:100%}
+ .item{padding:18px 0}
+ .itemactions{display:grid;grid-template-columns:1fr 1fr;width:100%}
+ .itemactions .duration{width:100%;grid-column:1/-1}
+ .itemactions .btn{min-height:42px}
+}
 </style>
 </head>
 <body>
@@ -30,7 +77,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
 </div>
 <div id="app" class="wrap hidden">
   <header>
-    <div><h1>IPA загрузчик</h1><div class="muted">Управление приложениями</div></div>
+    <div class="brandmark"><div class="brandicon">A</div><div><h1>AppCore Studio</h1><div class="muted">Управление приложениями</div></div></div>
     <div class="actions"><button id="refreshBtn" class="btn">Обновить список</button><button id="logoutBtn" class="btn">Выйти</button></div>
   </header>
   <section class="card">
@@ -45,7 +92,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
     <div id="notice" class="status" style="margin-top:10px"></div>
   </section>
   <section class="card list">
-    <h2>Файлы в хранилище</h2>
+    <div class="listhead"><h2>Ваши приложения</h2><input id="fileSearch" class="input searchbox" type="search" placeholder="Поиск приложения…"></div>
     <div id="files"><div class="empty">Загрузка списка…</div></div>
   </section>
 </div>
@@ -155,6 +202,12 @@ async function loadFiles(){
   }catch(e){$("files").innerHTML='<div class="empty">'+safeText(e.message)+'</div>';}
 }
 $("refreshBtn").onclick=loadFiles;
+$("fileSearch").addEventListener("input",()=>{
+  const q=$("fileSearch").value.trim().toLocaleLowerCase("ru");
+  $("files").querySelectorAll(".item").forEach(row=>{
+    row.classList.toggle("hidden",!row.textContent.toLocaleLowerCase("ru").includes(q));
+  });
+});
 (async()=>{const {data}=await client.auth.getSession();if(data.session)await showApp();})();
 </script>
 </body>
