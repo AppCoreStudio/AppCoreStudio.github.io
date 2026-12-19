@@ -22,7 +22,7 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(113,82,255,.19),transpare
 .wrap{width:min(1040px,calc(100% - 32px));padding-top:38px}
 header{margin-bottom:26px}
 .brandmark{display:flex;align-items:center;gap:12px}
-.brandicon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#987eff,#6549df);box-shadow:0 8px 26px rgba(111,79,238,.32);font-size:20px;font-weight:950}
+.brandicon{width:46px;height:46px;object-fit:contain;border-radius:13px;filter:drop-shadow(0 8px 16px rgba(111,79,238,.22))}.loginbrand{width:190px;height:auto;max-height:58px;object-fit:contain;object-position:left center;margin-bottom:12px}.appicon{width:48px;height:48px;flex:0 0 48px;object-fit:contain;border-radius:13px;background:#fff;padding:3px;box-shadow:0 5px 16px rgba(0,0,0,.2)}.meta{display:flex;align-items:center;gap:13px}.metatext{min-width:0;flex:1}
 h1{font-size:28px;letter-spacing:-.7px}
 .card{background:linear-gradient(155deg,rgba(20,27,42,.97),rgba(13,18,29,.98));border:1px solid rgba(165,177,211,.13);border-radius:24px;box-shadow:0 22px 65px rgba(0,0,0,.24)}
 section.card{padding:25px;margin-bottom:18px}
@@ -67,7 +67,7 @@ h2{font-size:16px;letter-spacing:.1px}
 <body>
 <div id="loginScreen" class="wrap">
   <div class="card login">
-    <div class="brand">AppCore · IPA</div>
+    <img class="loginbrand" src="logo.png" alt="AppCore"><div class="brand">IPA Studio</div>
     <div class="muted">Войдите под учётной записью администратора AppCore.</div>
     <div class="field"><label for="email">Email</label><input id="email" class="input" type="email" autocomplete="username"></div>
     <div class="field"><label for="password">Пароль</label><input id="password" class="input" type="password" autocomplete="current-password"></div>
@@ -77,7 +77,7 @@ h2{font-size:16px;letter-spacing:.1px}
 </div>
 <div id="app" class="wrap hidden">
   <header>
-    <div class="brandmark"><div class="brandicon">A</div><div><h1>AppCore Studio</h1><div class="muted">Управление приложениями</div></div></div>
+    <div class="brandmark"><img class="brandicon" src="logo-header.png" alt="AppCore"><div><h1>AppCore Studio</h1><div class="muted">Управление приложениями</div></div></div>
     <div class="actions"><button id="refreshBtn" class="btn">Обновить список</button><button id="logoutBtn" class="btn">Выйти</button></div>
   </header>
   <section class="card">
@@ -166,13 +166,32 @@ $("uploadBtn").onclick=async()=>{
   finally{$("uploadBtn").disabled=false;}
 };
 function formatSize(bytes){if(bytes<1024)return bytes+" Б";const units=["КБ","МБ","ГБ","ТБ"];let n=bytes/1024,i=0;while(n>=1024&&i<units.length-1){n/=1024;i++;}return n.toFixed(1)+" "+units[i];}
-function safeText(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+function logoForApp(o){
+  const s=(String(o.appName||"")+" "+String(o.filename||"")).toLowerCase().replace(/ё/g,"е");
+  const rules=[
+    [/альфа.?инвест|alfa.?invest/,"alfa-invest"],[/альфа|alfa/,"alfa"],[/авито|avito/,"avito"],
+    [/chat.?gpt|чат.?гпт/,"chatgpt"],[/газпром.?инвест|gazprom.?invest/,"gazprom-invest"],
+    [/газпром|gazprom/,"gazprom"],[/happ/,"happ"],[/лента|lenta/,"lenta"],
+    [/макс|(^|\\W)max(\\W|$)/,"max"],[/псб|psb/,"psb"],[/rave/,"rave"],
+    [/россельхоз|рсхб|rshb/,"rshb"],[/rutube|рутуб/,"rutube"],
+    [/сбер.?инвест|sber.?invest/,"sber-invest"],[/сбер.?банк|сбербанк|sberbank/,"sberbank"],
+    [/сбер.?кидс|sberkids/,"sberkids"],[/тинькофф.?инвест|т.?инвест|t.?invest/,"t-invest"],
+    [/т2|t2/,"t2"],[/т.?банк|т.?инькофф|tbank/,"tbank"],[/v2raytun/,"v2raytun"],
+    [/вк.?мессенджер|vk.?messenger/,"vk-messenger"],[/вк.?видео|vk.?video/,"vk-video"],
+    [/вк.?музык|vk.?music|vkmusic/,"vkmusic"],[/вк|(^|\\W)vk(\\W|$)/,"vk"],
+    [/втб.?инвест|vtb.?invest/,"vtb-invest"],[/втб|vtb/,"vtb"],[/яндекс.?пэй|yandex.?pay/,"yandex-pay"],[/йота|yota/,"yota"]
+  ];
+  const match=rules.find(([re])=>re.test(s));
+  return match?"logos/"+match[1]+".png":"";
+}
+\nfunction safeText(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function loadFiles(){
   $("files").innerHTML='<div class="empty">Загружаем…</div>';
   try{
     const {objects}=await edge("list");
     if(!objects.length){$("files").innerHTML='<div class="empty">Пока нет загруженных IPA-файлов.</div>';return;}
-    $("files").innerHTML=objects.sort((a,b)=>(b.processedAt||b.lastModified||"").localeCompare(a.processedAt||a.lastModified||"")).map(o=>'<div class="item"><div class="meta"><div class="filename">'+safeText(o.appName||o.filename)+'</div><div class="sub">'+safeText(o.filename||"")+' · '+formatSize(o.size)+(o.version?' · версия '+safeText(o.version):'')+'</div>'+(!o.processed?'<div class="sub">Нужно обработать IPA.</div>':'')+'</div><div class="itemactions">'+(o.processed?'<select class="input duration" data-duration="'+encodeURIComponent(o.key)+'"><option value="3600">1 час</option><option value="21600">6 часов</option><option value="86400">24 часа</option><option value="604800">7 дней</option><option value="permanent">Навсегда</option></select><button class="btn primary" data-share-install="'+encodeURIComponent(o.key)+'">Ссылка iPhone</button><button class="btn" data-share-download="'+encodeURIComponent(o.key)+'">Ссылка IPA</button>':'<button class="btn primary" data-process="'+encodeURIComponent(o.key)+'">Создать ссылку установки</button>')+'<button class="btn red" data-delete="'+encodeURIComponent(o.key)+'">Удалить</button></div></div>').join("");
+    $("files").innerHTML=objects.sort((a,b)=>(b.processedAt||b.lastModified||"").localeCompare(a.processedAt||a.lastModified||"")).map(o=>'<div class="item"><div class="meta">'+(logoForApp(o)?'<img class="appicon" src="'+logoForApp(o)+'" alt="" loading="lazy">':'')+'<div class="metatext"><div class="filename">'+safeText(o.appName||o.filename)+'</div><div class="sub">'+safeText(o.filename||"")+' · '+formatSize(o.size)+(o.version?' · версия '+safeText(o.version):'')+'</div>'+(!o.processed?'<div class="sub">Нужно обработать IPA.</div>':'')+'</div><div class="itemactions">'+(o.processed?'<select class="input duration" data-duration="'+encodeURIComponent(o.key)+'"><option value="3600">1 час</option><option value="21600">6 часов</option><option value="86400">24 часа</option><option value="604800">7 дней</option><option value="permanent">Навсегда</option></select><button class="btn primary" data-share-install="'+encodeURIComponent(o.key)+'">Ссылка iPhone</button><button class="btn" data-share-download="'+encodeURIComponent(o.key)+'">Ссылка IPA</button>':'<button class="btn primary" data-process="'+encodeURIComponent(o.key)+'">Создать ссылку установки</button>')+'<button class="btn red" data-delete="'+encodeURIComponent(o.key)+'">Удалить</button></div></div>').join("");
     async function makeShare(button,kind){
       const encoded=button.dataset.shareInstall||button.dataset.shareDownload;
       const key=decodeURIComponent(encoded);
