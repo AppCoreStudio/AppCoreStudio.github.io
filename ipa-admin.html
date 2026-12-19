@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080a0f">
+<title>AppCore — IPA загрузчик</title>
+<style>
+:root{color-scheme:dark;--bg:#080a0f;--card:#111722;--line:rgba(255,255,255,.1);--text:#f7f8fc;--muted:#9aa4b5;--purple:#8062ff;--green:#36d986;--red:#ff6672}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 15% -10%,rgba(110,76,240,.16),transparent 35%),var(--bg);color:var(--text);font:15px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+button,input{font:inherit}.hidden{display:none!important}.wrap{width:min(900px,calc(100% - 28px));margin:0 auto;padding:32px 0 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 18px 55px rgba(0,0,0,.2)}
+.login{max-width:420px;margin:9vh auto}.brand{font-size:23px;font-weight:900;margin-bottom:8px}.muted{color:var(--muted);line-height:1.5}.field{margin:16px 0}.field label{display:block;color:#b9c1cf;font-size:12px;font-weight:800;margin-bottom:7px}.input{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:#090d14;color:white;padding:0 13px;outline:none}.btn{border:1px solid var(--line);background:#1b2230;color:white;border-radius:12px;padding:12px 16px;font-weight:800;cursor:pointer}.btn.primary{background:linear-gradient(135deg,#8062ff,#6849e8);border-color:#8062ff}.btn.red{color:#ff9ba3;background:rgba(255,102,114,.1)}.btn:disabled{opacity:.5;cursor:wait}.error{color:#ff929a;min-height:22px;margin-top:10px;font-size:13px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap}h1{font-size:25px;margin:0 0 5px}h2{font-size:17px;margin:0 0 15px}.actions{display:flex;gap:8px;flex-wrap:wrap}
+.drop{border:1.5px dashed rgba(139,108,255,.55);background:rgba(128,98,255,.06);border-radius:18px;padding:34px 18px;text-align:center;cursor:pointer;transition:.2s}.drop.over{background:rgba(128,98,255,.15);border-color:#a28fff}.drop strong{display:block;font-size:17px;margin-bottom:7px}.drop small{color:var(--muted)}.fileline{margin:16px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.progress{height:9px;border-radius:20px;background:#252c39;overflow:hidden;margin:12px 0}.bar{height:100%;width:0;background:linear-gradient(90deg,#8062ff,#36d986);transition:width .15s}.status{font-size:13px;color:var(--muted);min-height:20px}
+.list{margin-top:20px}.item{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:15px 0;border-top:1px solid var(--line)}.meta{min-width:0;flex:1}.filename{font-weight:800;overflow-wrap:anywhere}.sub{color:var(--muted);font-size:12px;margin-top:5px}.itemactions{display:flex;gap:7px;flex-wrap:wrap}.empty{color:var(--muted);padding:24px 0;text-align:center}
+@media(max-width:600px){.card{padding:17px}.item{align-items:flex-start;flex-direction:column}.itemactions{width:100%}.itemactions .btn{flex:1}.wrap{padding-top:18px}}
+</style>
+</head>
+<body>
+<div id="loginScreen" class="wrap">
+  <div class="card login">
+    <div class="brand">AppCore · IPA</div>
+    <div class="muted">Войдите под учётной записью администратора AppCore.</div>
+    <div class="field"><label for="email">Email</label><input id="email" class="input" type="email" autocomplete="username"></div>
+    <div class="field"><label for="password">Пароль</label><input id="password" class="input" type="password" autocomplete="current-password"></div>
+    <button id="loginBtn" class="btn primary" style="width:100%">Войти</button>
+    <div id="loginError" class="error"></div>
+  </div>
+</div>
+<div id="app" class="wrap hidden">
+  <header>
+    <div><h1>IPA загрузчик</h1><div class="muted">Файлы хранятся в Cloud.ru · бакет my-ipa</div></div>
+    <div class="actions"><button id="refreshBtn" class="btn">Обновить список</button><button id="logoutBtn" class="btn">Выйти</button></div>
+  </header>
+  <section class="card">
+    <h2>Загрузить приложение</h2>
+    <div id="drop" class="drop" role="button" tabindex="0">
+      <strong>Перетащите IPA-файл сюда</strong>
+      <small>или нажмите, чтобы выбрать файл · только .ipa</small>
+    </div>
+    <input id="fileInput" type="file" accept=".ipa,application/octet-stream" class="hidden">
+    <div id="fileLine" class="fileline hidden"><div id="fileName"></div><button id="uploadBtn" class="btn primary">Загрузить</button></div>
+    <div id="progressWrap" class="hidden"><div class="progress"><div id="bar" class="bar"></div></div><div id="uploadStatus" class="status"></div></div>
+    <div id="notice" class="status" style="margin-top:10px"></div>
+  </section>
+  <section class="card list">
+    <h2>Файлы в хранилище</h2>
+    <div id="files"><div class="empty">Загрузка списка…</div></div>
+  </section>
+</div>
+<script src="/supabase-lite.js?v=20261006"></script>
+<script>
+"use strict";
+const SUPABASE_URL="https://dkgipfotfjntlhabakns.supabase.co";
+const SUPABASE_KEY="sb_publishable_Yqtu6SOTncAsze5_whAAFQ_KjTUbK_6";
+const FUNCTION_URL=SUPABASE_URL+"/functions/v1/ipa-upload";
+const client=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+let selectedFile=null;
+let session=null;
+function setError(id,msg){$(id).textContent=msg||""}
+async function edge(action,payload={}){
+  const current=await client.auth.getSession();
+  session=current.data.session;
+  if(!session?.access_token)throw new Error("Сессия истекла. Войдите снова.");
+  const res=await fetch(FUNCTION_URL,{method:"POST",headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,...payload})});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(data.error||("Ошибка сервера: "+res.status));
+  return data;
+}
+async function checkAdmin(){
+  const {data,error}=await client.rpc("is_admin");
+  if(error||data!==true)throw new Error("Доступ разрешён только администратору AppCore.");
+}
+async function showApp(){
+  try{await checkAdmin();$("loginScreen").classList.add("hidden");$("app").classList.remove("hidden");await loadFiles();}
+  catch(e){await client.auth.signOut();setError("loginError",e.message);$("loginScreen").classList.remove("hidden");$("app").classList.add("hidden");}
+}
+$("loginBtn").onclick=async()=>{
+  $("loginBtn").disabled=true;setError("loginError","");
+  const {error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+  $("loginBtn").disabled=false;
+  if(error){setError("loginError","Не удалось войти. Проверьте email и пароль.");return;}
+  await showApp();
+};
+$("password").addEventListener("keydown",e=>{if(e.key==="Enter")$("loginBtn").click()});
+$("logoutBtn").onclick=async()=>{await client.auth.signOut();$("app").classList.add("hidden");$("loginScreen").classList.remove("hidden");};
+function chooseFile(file){
+  if(!file)return;
+  if(!file.name.toLowerCase().endsWith(".ipa")){setError("notice","Нужен файл с расширением .ipa.");return;}
+  selectedFile=file;$("fileName").textContent=file.name+" · "+formatSize(file.size);$("fileLine").classList.remove("hidden");setError("notice","");
+}
+$("drop").onclick=()=>$("fileInput").click();
+$("drop").onkeydown=e=>{if(e.key==="Enter"||e.key===" ")$("fileInput").click()};
+$("fileInput").onchange=e=>chooseFile(e.target.files[0]);
+$("drop").ondragover=e=>{e.preventDefault();$("drop").classList.add("over")};
+$("drop").ondragleave=()=> $("drop").classList.remove("over");
+$("drop").ondrop=e=>{e.preventDefault();$("drop").classList.remove("over");chooseFile(e.dataTransfer.files[0])};
+$("uploadBtn").onclick=async()=>{
+  if(!selectedFile)return;
+  $("uploadBtn").disabled=true;$("progressWrap").classList.remove("hidden");$("bar").style.width="0%";$("uploadStatus").textContent="Подготавливаем загрузку…";
+  try{
+    const signed=await edge("create-upload",{filename:selectedFile.name});
+    await new Promise((resolve,reject)=>{
+      const xhr=new XMLHttpRequest();xhr.open("PUT",signed.uploadUrl);xhr.setRequestHeader("Content-Type","application/octet-stream");
+      xhr.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded/e.total*100);$("bar").style.width=p+"%";$("uploadStatus").textContent="Загружено "+p+"% ("+formatSize(e.loaded)+" из "+formatSize(e.total)+")";}};
+      xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(new Error("Cloud.ru вернул ошибку загрузки: HTTP "+xhr.status));
+      xhr.onerror=()=>reject(new Error("Не удалось подключиться к Cloud.ru. Возможно, ещё не настроен CORS бакета."));
+      xhr.onabort=()=>reject(new Error("Загрузка отменена."));
+      xhr.send(selectedFile);
+    });
+    $("bar").style.width="100%";$("uploadStatus").textContent="Загрузка завершена.";
+    selectedFile=null;$("fileInput").value="";$("fileLine").classList.add("hidden");await loadFiles();
+  }catch(e){$("uploadStatus").textContent=e.message;setError("notice",e.message);}
+  finally{$("uploadBtn").disabled=false;}
+};
+function formatSize(bytes){if(bytes<1024)return bytes+" Б";const units=["КБ","МБ","ГБ","ТБ"];let n=bytes/1024,i=0;while(n>=1024&&i<units.length-1){n/=1024;i++;}return n.toFixed(1)+" "+units[i];}
+function safeText(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function loadFiles(){
+  $("files").innerHTML='<div class="empty">Загружаем…</div>';
+  try{
+    const {objects}=await edge("list");
+    if(!objects.length){$("files").innerHTML='<div class="empty">Пока нет загруженных IPA-файлов.</div>';return;}
+    $("files").innerHTML=objects.sort((a,b)=>(b.lastModified||"").localeCompare(a.lastModified||"")).map(o=>'<div class="item"><div class="meta"><div class="filename">'+safeText(o.filename)+'</div><div class="sub">'+formatSize(o.size)+' · '+(o.lastModified?new Date(o.lastModified).toLocaleString("ru-RU"):"")+'</div></div><div class="itemactions"><button class="btn" data-copy="'+encodeURIComponent(o.downloadUrl)+'">Копировать ссылку</button><button class="btn red" data-delete="'+encodeURIComponent(o.key)+'">Удалить</button></div></div>').join("");
+    $("files").querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(decodeURIComponent(b.dataset.copy));b.textContent="Скопировано";setTimeout(()=>b.textContent="Копировать ссылку",1500);}catch{alert("Не удалось скопировать ссылку.");}});
+    $("files").querySelectorAll("[data-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("Удалить этот IPA-файл из Cloud.ru?"))return;b.disabled=true;try{await edge("delete",{key:decodeURIComponent(b.dataset.delete)});await loadFiles();}catch(e){alert(e.message);b.disabled=false;}});
+  }catch(e){$("files").innerHTML='<div class="empty">'+safeText(e.message)+'</div>';}
+}
+$("refreshBtn").onclick=loadFiles;
+(async()=>{const {data}=await client.auth.getSession();if(data.session)await showApp();})();
+</script>
+</body>
+</html>
