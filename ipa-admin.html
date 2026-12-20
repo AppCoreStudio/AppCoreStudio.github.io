@@ -197,7 +197,7 @@ async function loadFiles(){
   try{
     const {objects}=await edge("list");
     if(!objects.length){$("files").innerHTML='<div class="empty">Пока нет загруженных IPA-файлов.</div>';return;}
-    $("files").innerHTML=objects.sort((a,b)=>{const mode=$("sortFiles")?.value||"date-desc";if(mode==="size-desc")return (Number(b.size)||0)-(Number(a.size)||0);if(mode==="size-asc")return (Number(a.size)||0)-(Number(b.size)||0);const da=Date.parse(a.processedAt||a.lastModified||0)||0;const db=Date.parse(b.processedAt||b.lastModified||0)||0;return mode==="date-asc"?da-db:db-da;}).map(o=>'<div class="item"><div class="meta">'+(logoForApp(o)?'<img class="appicon" src="'+logoForApp(o)+'" alt="" loading="lazy">':'')+'<div class="metatext"><div class="filename">'+safeText(o.appName||o.filename)+'</div><div class="sub">'+safeText(o.filename||"")+' · '+formatSize(o.size)+(o.version?' · версия '+safeText(o.version):'')+'</div>'+(!o.processed?'<div class="sub">Нужно обработать IPA.</div>':'')+'</div></div><div class="itemactions">'+(o.processed?'<select class="input duration" data-duration="'+encodeURIComponent(o.key)+'"><option value="3600">1 час</option><option value="21600">6 часов</option><option value="86400">24 часа</option><option value="604800">7 дней</option><option value="permanent">Навсегда</option></select><button class="btn primary" data-share-install="'+encodeURIComponent(o.key)+'">Ссылка iPhone</button><button class="btn" data-share-download="'+encodeURIComponent(o.key)+'">Ссылка IPA</button>':'<button class="btn primary" data-process="'+encodeURIComponent(o.key)+'">Создать ссылку установки</button>')+'<button class="btn red" data-delete="'+encodeURIComponent(o.key)+'">Удалить</button></div></div>').join("");
+    $("files").innerHTML=objects.sort((a,b)=>{const mode=$("sortFiles")?.value||"date-desc";if(mode==="size-desc")return (Number(b.size)||0)-(Number(a.size)||0);if(mode==="size-asc")return (Number(a.size)||0)-(Number(b.size)||0);const da=Date.parse(a.processedAt||a.lastModified||0)||0;const db=Date.parse(b.processedAt||b.lastModified||0)||0;return mode==="date-asc"?da-db:db-da;}).map(o=>'<div class="item"><div class="meta">'+(logoForApp(o)?'<img class="appicon" src="'+logoForApp(o)+'" alt="" loading="lazy">':'')+'<div class="metatext"><div class="filename">'+safeText(o.appName||o.filename)+'</div><div class="sub">'+safeText(o.filename||"")+' · '+formatSize(o.size)+(o.version?' · версия '+safeText(o.version):'')+'</div>'+(!o.processed?'<div class="sub">Нужно обработать IPA.</div>':'')+'</div></div><div class="itemactions">'+(o.processed?'<select class="input duration" data-duration="'+encodeURIComponent(o.key)+'"><option value="3600">1 час</option><option value="21600">6 часов</option><option value="86400">24 часа</option><option value="604800">7 дней</option><option value="permanent">Навсегда</option></select><button class="btn primary" data-share-install="'+encodeURIComponent(o.key)+'">Ссылка iPhone</button><button class="btn" data-share-download="'+encodeURIComponent(o.key)+'">Ссылка IPA</button><button class="btn" data-replace="'+encodeURIComponent(o.key)+'" data-bundle="'+encodeURIComponent(o.bundleId||"")+'">Заменить IPA</button>':'<button class="btn primary" data-process="'+encodeURIComponent(o.key)+'">Создать ссылку установки</button>')+'<button class="btn red" data-delete="'+encodeURIComponent(o.key)+'">Удалить</button></div></div>').join("");
     async function makeShare(button,kind){
       const encoded=button.dataset.shareInstall||button.dataset.shareDownload;
       const key=decodeURIComponent(encoded);
@@ -223,6 +223,32 @@ async function loadFiles(){
     $("files").querySelectorAll("[data-copy-install]").forEach(b=>b.onclick=async()=>{const url=decodeURIComponent(b.dataset.copyInstall);try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(url);}else{const t=document.createElement("textarea");t.value=url;t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();const ok=document.execCommand("copy");t.remove();if(!ok)throw new Error("copy failed");}b.textContent="Ссылка скопирована";setTimeout(()=>b.textContent="Скопировать ссылку для iPhone",1800);}catch{prompt("Скопируйте ссылку установки:",url);}});
     $("files").querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(decodeURIComponent(b.dataset.copy));b.textContent="Скопировано";setTimeout(()=>b.textContent="Скачать IPA",1500);}catch{alert("Не удалось скопировать ссылку.");}});
     $("files").querySelectorAll("[data-process]").forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent="Обработка…";try{const p=await edge("process-upload",{key:decodeURIComponent(b.dataset.process)});setError("notice","");await loadFiles();}catch(e){alert(e.message);b.disabled=false;b.textContent="Создать ссылку установки";}});
+    $("files").querySelectorAll("[data-replace]").forEach(b=>b.onclick=()=>{
+      const oldKey=decodeURIComponent(b.dataset.replace);
+      const expectedBundleId=decodeURIComponent(b.dataset.bundle||"");
+      const picker=document.createElement("input");picker.type="file";picker.accept=".ipa,application/octet-stream";
+      picker.onchange=async()=>{
+        const file=picker.files?.[0];if(!file)return;
+        if(!file.name.toLowerCase().endsWith(".ipa")){alert("Нужен файл .ipa");return;}
+        if(!confirm("Загрузить новую версию вместо текущей для постоянной ссылки этого приложения? Старый IPA останется в архиве."))return;
+        b.disabled=true;b.textContent="Загружаем…";
+        try{
+          const signed=await edge("create-upload",{filename:file.name});
+          await new Promise((resolve,reject)=>{
+            const xhr=new XMLHttpRequest();xhr.open("PUT",signed.uploadUrl);xhr.setRequestHeader("Content-Type","application/octet-stream");
+            xhr.upload.onprogress=e=>{if(e.lengthComputable)b.textContent="Загрузка "+Math.round(e.loaded/e.total*100)+"%";};
+            xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(new Error("Ошибка Cloud.ru: HTTP "+xhr.status));
+            xhr.onerror=()=>reject(new Error("Не удалось загрузить файл в Cloud.ru."));
+            xhr.send(file);
+          });
+          b.textContent="Проверяем IPA…";
+          const processed=await edge("process-upload",{key:signed.key,expectedBundleId});
+          alert("Готово. Постоянная ссылка обновлена на "+processed.appName+" · версия "+(processed.version||processed.build||"—")+". Старый файл сохранён.");
+          await loadFiles();
+        }catch(e){alert("Не удалось заменить приложение: "+e.message);b.disabled=false;b.textContent="Заменить IPA";}
+      };
+      picker.click();
+    });
     $("files").querySelectorAll("[data-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("Удалить этот IPA-файл и его manifest из Cloud.ru?"))return;b.disabled=true;try{await edge("delete",{key:decodeURIComponent(b.dataset.delete)});await loadFiles();}catch(e){alert(e.message);b.disabled=false;}});
   }catch(e){$("files").innerHTML='<div class="empty">'+safeText(e.message)+'</div>';}
 }
