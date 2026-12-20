@@ -143,7 +143,7 @@ $("logoutBtn").onclick=async()=>{await client.auth.signOut();$("app").classList.
 function chooseFile(file){
   if(!file)return;
   if(!file.name.toLowerCase().endsWith(".ipa")){setError("notice","Нужен файл с расширением .ipa.");return;}
-  selectedFile=file;$("fileName").textContent=file.name+" · "+formatSize(file.size);$("fileLine").classList.remove("hidden");$("appTitle").value=file.name.replace(/\\.ipa$/i,"").replace(/^\\d+-[0-9a-f-]+-/i,"");setError("notice","");
+  selectedFile=file;$("fileName").textContent=file.name+" · "+formatSize(file.size);$("fileLine").classList.remove("hidden");$("appTitle").value=file.name.replace(/\.ipa$/i,"").replace(/^\d+-[0-9a-f-]+-/i,"");setError("notice","");
 }
 $("drop").onclick=()=>$("fileInput").click();
 $("drop").onkeydown=e=>{if(e.key==="Enter"||e.key===" ")$("fileInput").click()};
