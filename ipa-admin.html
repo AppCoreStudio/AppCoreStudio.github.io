@@ -242,7 +242,7 @@ async function loadFiles(){
             xhr.send(file);
           });
           b.textContent="Проверяем IPA…";
-          const processed=await edge("process-upload",{key:signed.key,expectedBundleId,replacementOfKey:oldKey});
+          const processed=await edge("process-upload",{key:signed.key,replacementOfKey:oldKey});
           alert("Готово. Постоянная ссылка обновлена на "+processed.appName+" · версия "+(processed.version||processed.build||"—")+". Старый файл сохранён.");
           await loadFiles();
         }catch(e){alert("Не удалось заменить приложение: "+e.message);b.disabled=false;b.textContent="Заменить IPA";}
