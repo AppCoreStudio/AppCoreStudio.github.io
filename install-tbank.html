@@ -71,6 +71,7 @@ h1{position:relative;margin:0;font-size:30px;letter-spacing:-1.2px}.version{marg
   const installModal = document.getElementById("installModal");
   const installOkButton = document.getElementById("installOkButton");
   const installAgainButton = document.getElementById("installAgainButton");
+  installButton.addEventListener("click", function(){ installModal.hidden = false; });
   installOkButton.addEventListener("click", function(){ installModal.hidden = true; installButton.focus(); });
   installModal.addEventListener("click", function(event){ if(event.target === installModal) installModal.hidden = true; });
   document.addEventListener("keydown", function(event){ if(event.key === "Escape" && !installModal.hidden) installModal.hidden = true; });
